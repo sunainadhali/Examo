@@ -16,8 +16,9 @@ The project is built as a lightweight front-end app with plain HTML, CSS, and Ja
 - Save marks with validation for min/max score checks
 - See live grade and pass/fail status updates while entering marks
 - Review class-level analysis, including average, highest mark, and pass rate
-- Browse subject-based question bank examples
+- Browse subject-based question bank examples with links to relevant Class 10 practice resources
 - View a top-10 leaderboard based on weighted average across published exams
+- Review important dashboard notifications and approve student print requests
 
 ### Student results view
 - Sign in with roll number and date of birth
@@ -25,13 +26,17 @@ The project is built as a lightweight front-end app with plain HTML, CSS, and Ja
 - See overall percentage, total marks, passed exams, and a result badge
 - Review a table of published exams with subject, date, mark, percentage, grade, and status
 - View a chart of their exam performance
-- Print results from the browser
+- Request teacher approval, then print only the results graph from the browser
 
 ### Extra UI behavior
 - Responsive layout for desktop and smaller screens
 - Toast notifications for common actions
+- Responsive pop-up notifications for result announcements, upcoming tests, top students, consultation follow-ups, sessions, and urgent notices
 - Demo seed data that loads on first run
 - Local browser storage using `localStorage`
+
+Print approval requests and notification read states are stored locally in the current browser profile. This prototype does not synchronize notifications between devices or provide server-side delivery.
+Question-bank links open external LearnCBSE resources in a new tab; topics without a verified direct page open a topic-specific search.
 
 ## Project structure
 

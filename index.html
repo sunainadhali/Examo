@@ -38,7 +38,19 @@
         <button type="button" data-target="#teacher-chat">Chat with teachers</button>
         <button type="button" data-target="#teacher-question-bank">Question banks</button>
         <button type="button" data-target="#teacher-top10">Top 10 students</button>
+        <button class="notification-toggle" type="button" data-notification-toggle aria-expanded="false" aria-controls="teacherNotifications">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+          <span>Notifications</span><span class="notification-count" data-notification-count hidden>0</span>
+        </button>
       </nav>
+      <aside class="notification-panel" id="teacherNotifications" aria-labelledby="teacherNotificationsTitle" hidden>
+        <div class="notification-panel-header">
+          <div><h2 id="teacherNotificationsTitle">Important notifications</h2><p class="sub" data-notification-summary></p></div>
+          <button type="button" class="notification-close" data-notification-close aria-label="Close notifications">&times;</button>
+        </div>
+        <button type="button" class="notification-mark-read" data-notification-mark-read>Mark all as read</button>
+        <ul class="notification-list" data-notification-list></ul>
+      </aside>
       <div class="dashboard-content">
       <div class="row no-print teacher-toolbar">
         <p class="sub">Signed in as <b class="teacher-label">Teacher</b></p>
@@ -145,7 +157,19 @@
         <button type="button" data-target="#student-chat">Chat with teachers</button>
         <button type="button" data-target="#student-question-bank">Question banks</button>
         <button type="button" data-target="#student-top10">Top 10 students</button>
+        <button class="notification-toggle" type="button" data-notification-toggle aria-expanded="false" aria-controls="studentNotifications">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+          <span>Notifications</span><span class="notification-count" data-notification-count hidden>0</span>
+        </button>
       </nav>
+      <aside class="notification-panel" id="studentNotifications" aria-labelledby="studentNotificationsTitle" hidden>
+        <div class="notification-panel-header">
+          <div><h2 id="studentNotificationsTitle">Important notifications</h2><p class="sub" data-notification-summary></p></div>
+          <button type="button" class="notification-close" data-notification-close aria-label="Close notifications">&times;</button>
+        </div>
+        <button type="button" class="notification-mark-read" data-notification-mark-read>Mark all as read</button>
+        <ul class="notification-list" data-notification-list></ul>
+      </aside>
       <div class="dashboard-content card stack">
       <div class="result-head">
         <div><h2 id="sName"></h2><p class="sub" id="sMeta"></p></div>

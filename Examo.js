@@ -62,6 +62,8 @@ const questionBankExamples = {
 };
 let db;
 try { db = JSON.parse(localStorage.getItem(STORE_KEY)) || structuredClone(seed); } catch { db = structuredClone(seed); }
+if (!Array.isArray(db.printRequests)) db.printRequests = [];
+if (!Array.isArray(db.readNotifications)) db.readNotifications = [];
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch {} };
 
 function grade(score, exam) {
@@ -78,6 +80,7 @@ const statusPill = (score, exam) =>
   : score >= exam.pass ? '<span class="pill pass">Pass</span>' : '<span class="pill fail">Fail</span>';
 
 let toastTimer;
+let currentStudent = null;
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
@@ -85,10 +88,18 @@ function toast(msg) {
 
 /* Role switching */
 function setRole(role) {
+  closeNotificationPanels();
   $("#roleTeacher").setAttribute("aria-selected", role === "teacher");
   $("#roleStudent").setAttribute("aria-selected", role === "student");
   $("#teacherView").hidden = role !== "teacher";
   $("#studentView").hidden = role !== "student";
+}
+function closeNotificationPanels() {
+  document.querySelectorAll(".notification-panel").forEach((panel) => {
+    panel.hidden = true;
+    document.querySelector(`[aria-controls="${panel.id}"]`).setAttribute("aria-expanded", "false");
+  });
+  document.body.classList.remove("notifications-open");
 }
 $("#roleTeacher").onclick = () => setRole("teacher");
 $("#roleStudent").onclick = () => setRole("student");
@@ -101,20 +112,71 @@ $("#loginForm").onsubmit = (e) => {
     renderTeacher();
   } else $("#loginErr").hidden = false;
 };
-$("#logout").onclick = () => { $("#teacherLogin").hidden = false; $("#teacherPanel").hidden = true; $("#pin").value = ""; };
+$("#logout").onclick = () => {
+  closeNotificationPanels();
+  $("#teacherLogin").hidden = false; $("#teacherPanel").hidden = true; $("#pin").value = "";
+};
 
 /* Teacher tabs */
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", x === b));
   document.querySelectorAll("[data-panel]").forEach((p) => p.hidden = p.dataset.panel !== b.dataset.tab);
 });
-document.querySelectorAll(".dashboard-nav button").forEach((button) => button.onclick = () => {
+document.querySelectorAll(".dashboard-nav button[data-target]").forEach((button) => button.onclick = () => {
   document.querySelector(button.dataset.target).scrollIntoView({ behavior: "smooth", block: "start" });
+});
+document.querySelectorAll("[data-notification-toggle]").forEach((button) => button.onclick = () => {
+  const panel = document.getElementById(button.getAttribute("aria-controls"));
+  const opening = panel.hidden;
+  closeNotificationPanels();
+  if (opening) {
+    panel.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    document.body.classList.add("notifications-open");
+    renderNotifications(button.closest("#teacherPanel") ? "teacher" : "student", currentStudent);
+  }
+});
+document.querySelectorAll("[data-notification-close]").forEach((button) => button.onclick = () => {
+  closeNotificationPanels();
+});
+document.querySelectorAll("[data-notification-mark-read]").forEach((button) => button.onclick = () => {
+  const panel = button.closest(".notification-panel");
+  const role = panel.id === "teacherNotifications" ? "teacher" : "student";
+  const notices = getNotifications(role, currentStudent);
+  const read = new Set(db.readNotifications);
+  notices.forEach((notice) => read.add(`${role}:${notice.id}`));
+  db.readNotifications = [...read];
+  save();
+  renderNotifications(role, currentStudent);
+});
+document.addEventListener("click", (event) => {
+  const openPanel = document.querySelector(".notification-panel:not([hidden])");
+  if (openPanel && !openPanel.contains(event.target) && !event.target.closest("[data-notification-toggle]")) {
+    closeNotificationPanels();
+  }
+});
+document.addEventListener("click", (event) => {
+  const approveButton = event.target.closest("[data-approve-print]");
+  if (!approveButton) return;
+  const request = db.printRequests.find((item) => item.id === approveButton.dataset.approvePrint);
+  if (!request || request.status !== "pending") return;
+  request.status = "approved";
+  request.approvedAt = new Date().toISOString();
+  save();
+  renderNotifications("teacher");
+  renderNotifications("student", currentStudent);
+  updatePrintButton();
+  toast(`Print request approved for ${request.name}`);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  closeNotificationPanels();
 });
 
 function renderTeacher() {
   renderOverview(); renderExamSelect(); renderMarks(); renderExams(); renderStudents(); renderTeacherAnalysis();
   renderTopStudents("#teacherTop10"); renderQuestionBanks("#teacherQuestionBanks");
+  renderNotifications("teacher");
 }
 
 function renderQuestionBanks(containerSelector) {
@@ -123,6 +185,11 @@ function renderQuestionBanks(containerSelector) {
     ...Object.keys(questionBankExamples),
     ...db.exams.map((exam) => exam.subject.trim()).filter(Boolean),
   ])];
+  const verifiedBankLinks = {
+    "Mathematics": "https://www.learncbse.in/important-questions-for-class-10-maths/",
+    "Science|Chemical Reactions and Materials": "https://www.learncbse.in/chemical-reactions-and-equations-chapter-wise-important-questions-class-10-science/",
+    "Science|Life Processes": "https://www.learncbse.in/life-processes-chapter-wise-important-questions-class-10-science/",
+  };
   container.innerHTML = subjects.map((subject) => {
     const banks = questionBankExamples[subject] || [
       { title: `${subject} - Core Concepts`, focus: "Key definitions, facts and foundational ideas." },
@@ -135,13 +202,14 @@ function renderQuestionBanks(containerSelector) {
       <article class="question-bank-card">
         <h4>Bank ${index + 1}: ${esc(bank.title)}</h4>
         <p>${esc(bank.focus)}</p>
+        <a class="question-bank-link" href="${esc(verifiedBankLinks[`${subject}|${bank.title}`] || `https://www.learncbse.in/?s=${encodeURIComponent(`Class 10 ${subject} ${bank.title} practice questions`)}`)}" target="_blank" rel="noopener noreferrer">Find practice questions</a>
       </article>`).join("")}`;
   }).join("");
 }
 
-function renderTopStudents(containerSelector, currentRoll = "") {
+function getRankedStudents() {
   const exams = db.exams.filter((exam) => exam.published);
-  const ranked = db.students.map((student) => {
+  return db.students.map((student) => {
     let earned = 0, possible = 0, examCount = 0;
     exams.forEach((exam) => {
       const score = (db.marks[exam.id] || {})[student.roll];
@@ -153,7 +221,10 @@ function renderTopStudents(containerSelector, currentRoll = "") {
     return { ...student, average: possible ? earned / possible * 100 : null, examCount };
   }).filter((student) => student.average != null)
     .sort((a, b) => b.average - a.average || a.name.localeCompare(b.name));
+}
 
+function renderTopStudents(containerSelector, currentRoll = "") {
+  const ranked = getRankedStudents();
   let previousAverage = null, previousRank = 0;
   const top = ranked.slice(0, 10).map((student, index) => {
     if (previousAverage == null || Math.abs(student.average - previousAverage) > 0.000001) {
@@ -169,6 +240,199 @@ function renderTopStudents(containerSelector, currentRoll = "") {
       <td>${esc(student.name)}${student.roll === currentRoll ? ' <span class="you-badge">You</span>' : ""}</td>
       <td>${esc(student.cls)}</td><td>${student.average.toFixed(1)}%</td><td>${student.examCount}</td>
     </tr>`).join("") : '<tr><td colspan="5" class="empty">No published marks are available for the leaderboard yet.</td></tr>';
+}
+
+function getNotifications(role, student = null) {
+  const notices = [];
+  const add = (notice) => notices.push({ level: "info", ...notice });
+  const requests = db.printRequests || [];
+  if (role === "teacher") {
+    const pending = requests.filter((request) => request.status === "pending");
+    if (pending.length) {
+      pending.forEach((request) => add({
+        id: `print-${request.id}`,
+        category: "Print permission",
+        title: "Student print request",
+        message: `${request.name} (${request.roll}) is requesting permission to print their results.`,
+        level: "action",
+        action: { label: "Approve request", requestId: request.id },
+      }));
+    } else {
+      add({
+        id: "print-no-pending",
+        category: "Print permission",
+        title: "Result print permissions",
+        message: "There are no student print requests awaiting approval.",
+      });
+    }
+  } else {
+    const request = requests.filter((item) => item.roll === student?.roll)
+      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))[0];
+    const statusMessage = !request
+      ? 'Use "Request print approval" above to ask your teacher before printing.'
+      : request.status === "pending"
+        ? "Your request is waiting for teacher approval."
+        : 'Your request was approved. Select "Print results" when you are ready.';
+    add({
+      id: `print-status-${student?.roll || "student"}`,
+      category: "Print permission",
+      title: request?.status === "approved" ? "Print request approved" : "Result print permissions",
+      message: statusMessage,
+      level: request?.status === "approved" ? "success" : "info",
+    });
+  }
+
+  const subjects = [...new Set([
+    ...Object.keys(questionBankExamples),
+    ...db.exams.map((exam) => exam.subject.trim()).filter(Boolean),
+  ])];
+  subjects.forEach((subject) => add({
+    id: `question-bank-${subject.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    category: "Question banks",
+    title: `${subject} question bank`,
+    message: "The current practice outline is available. Check with your teacher for the latest revision.",
+  }));
+
+  const publishedExams = db.exams.filter((exam) => exam.published);
+  if (publishedExams.length) {
+    publishedExams.forEach((exam) => {
+      const announced = exam.publishedAt
+        ? ` Announced ${new Date(exam.publishedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}.`
+        : " The announcement date was not recorded.";
+      add({
+        id: `result-${exam.id}`,
+        category: "Result announcements",
+        title: `Results published: ${exam.name}`,
+        message: `${exam.subject} results are available.${announced}`,
+        level: "success",
+      });
+    });
+  } else {
+    add({
+      id: "results-not-announced",
+      category: "Result announcements",
+      title: "Result announcement dates",
+      message: "Result dates will appear here when an exam is published.",
+    });
+  }
+  if (role === "teacher") {
+    db.exams.filter((exam) => !exam.published).forEach((exam) => add({
+      id: `result-pending-${exam.id}`,
+      category: "Result announcements",
+      title: `Announcement pending: ${exam.name}`,
+      message: `Set the result announcement by publishing the ${exam.subject} results when they are ready.`,
+    }));
+  }
+
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const upcoming = db.exams.filter((exam) => exam.date >= todayKey).sort((a, b) => a.date.localeCompare(b.date));
+  if (upcoming.length) {
+    upcoming.forEach((exam) => add({
+      id: `upcoming-${exam.id}`,
+      category: "Upcoming tests",
+      title: `${exam.name}: ${exam.subject}`,
+      message: `Scheduled for ${fmtDate(exam.date)}.`,
+    }));
+  } else {
+    add({
+      id: "upcoming-none",
+      category: "Upcoming tests",
+      title: "No upcoming tests scheduled",
+      message: "A notice will appear here when a future test is added to the exam schedule.",
+    });
+  }
+
+  const ranked = getRankedStudents();
+  const topThree = ranked.slice(0, 3);
+  if (topThree.length) {
+    add({
+      id: "top-three",
+      category: "Congratulations",
+      title: "Congratulations to the top students!",
+      message: topThree.map((item, index) => `${index + 1}. ${item.name} (${item.average.toFixed(1)}%)`).join(" | "),
+      level: "success",
+    });
+  } else {
+    add({
+      id: "top-three-pending",
+      category: "Congratulations",
+      title: "Top 3 recognition",
+      message: "Congratulations will appear here after published results are available.",
+    });
+  }
+
+  const belowThreshold = ranked.filter((item) => item.average < 35);
+  if (role === "teacher") {
+    if (belowThreshold.length) {
+      belowThreshold.forEach((item) => add({
+        id: `consultation-${item.roll}`,
+        category: "Student consultation",
+        title: "Consultation recommended",
+        message: `${item.name} (${item.roll}) has an overall average of ${item.average.toFixed(1)}%, below 35%. Please arrange a supportive check-in.`,
+        level: "urgent",
+      }));
+    } else {
+      add({
+        id: "consultation-none",
+        category: "Student consultation",
+        title: "Consultation follow-up",
+        message: "No student with published marks is currently below the 35% consultation threshold.",
+      });
+    }
+  } else if (student) {
+    const ownAverage = belowThreshold.find((item) => item.roll === student.roll);
+    if (ownAverage) {
+      add({
+        id: `consultation-${student.roll}`,
+        category: "Student consultation",
+        title: "Your teacher is available to help",
+        message: `Your current overall average is ${ownAverage.average.toFixed(1)}%, below 35%. Please contact your teacher to arrange a supportive consultation.`,
+        level: "urgent",
+      });
+    }
+  }
+
+  add({
+    id: "live-sessions",
+    category: "Live sessions",
+    title: "Live session updates",
+    message: "No live sessions are scheduled in the portal yet. Check with your teacher for the next revision session.",
+  });
+  add({
+    id: "urgent-notices",
+    category: "Urgent academic notices",
+    title: "Urgent academic notices",
+    message: "There are no active urgent academic notices.",
+  });
+  return notices;
+}
+
+function renderNotifications(role, student = null) {
+  const panel = $(`#${role}Notifications`);
+  if (!panel) return;
+  const notices = getNotifications(role, student);
+  const unreadIds = new Set(db.readNotifications);
+  const readKey = (notice) => `${role}:${notice.id}`;
+  const unreadCount = notices.filter((notice) => !unreadIds.has(readKey(notice))).length;
+  const toggle = document.querySelector(`[aria-controls="${panel.id}"]`);
+  const count = toggle.querySelector("[data-notification-count]");
+  count.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+  count.hidden = unreadCount === 0;
+  toggle.setAttribute("aria-label", unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications");
+  panel.querySelector("[data-notification-summary]").textContent =
+    `${unreadCount} unread ${unreadCount === 1 ? "update" : "updates"}`;
+  panel.querySelector("[data-notification-mark-read]").hidden = unreadCount === 0;
+  panel.querySelector("[data-notification-list]").innerHTML = notices.map((notice) => `
+    <li class="notification-item ${unreadIds.has(readKey(notice)) ? "is-read" : ""} ${notice.level === "urgent" ? "is-urgent" : ""}">
+      <div class="notification-item-heading">
+        <span class="notification-category">${esc(notice.category)}</span>
+        ${notice.level === "urgent" ? '<span class="notification-urgent-label">Action needed</span>' : ""}
+      </div>
+      <strong>${esc(notice.title)}</strong>
+      <p>${esc(notice.message)}</p>
+      ${notice.action ? `<button type="button" class="btn sm notification-action" data-approve-print="${esc(notice.action.requestId)}">${esc(notice.action.label)}</button>` : ""}
+    </li>`).join("");
 }
 
 function renderLineChart(svg, emptyMessage, data) {
@@ -279,7 +543,8 @@ $("#saveMarks").onclick = () => {
     if (Number.isNaN(n) || n < 0 || n > exam.max) { toast(`Marks must be between 0 and ${exam.max}`); tr.querySelector("input").focus(); return; }
     next[tr.dataset.roll] = n;
   }
-  db.marks[exam.id] = next; save(); renderExamStats(exam); renderTeacherAnalysis(); renderTopStudents("#teacherTop10"); toast("Marks saved");
+  db.marks[exam.id] = next; save(); renderExamStats(exam); renderTeacherAnalysis(); renderTopStudents("#teacherTop10");
+  renderNotifications("teacher"); renderNotifications("student", currentStudent); toast("Marks saved");
 };
 
 function renderExams() {
@@ -291,7 +556,11 @@ function renderExams() {
       <span class="pill ${e.published ? "live" : "draft"}">${e.published ? "Published" : "Draft"}</span></label></td>
     <td><button class="btn danger sm" data-del-exam="${e.id}" aria-label="Delete ${esc(e.name)} ${esc(e.subject)}">Delete</button></td></tr>`).join("");
   body.querySelectorAll("[data-pub]").forEach((c) => c.onchange = () => {
-    db.exams.find((e) => e.id === c.dataset.pub).published = c.checked; save(); renderExams(); renderOverview(); renderTeacherAnalysis(); renderTopStudents("#teacherTop10");
+    const exam = db.exams.find((e) => e.id === c.dataset.pub);
+    exam.published = c.checked;
+    exam.publishedAt = c.checked ? new Date().toISOString() : "";
+    save(); renderExams(); renderOverview(); renderTeacherAnalysis(); renderTopStudents("#teacherTop10");
+    renderNotifications("teacher"); renderNotifications("student", currentStudent);
     toast(c.checked ? "Results published to students" : "Results hidden from students");
   });
   body.querySelectorAll("[data-del-exam]").forEach((b) => b.onclick = () => {
@@ -341,10 +610,60 @@ $("#resultForm").onsubmit = (e) => {
   if (!s) { $("#resultErr").hidden = false; return; }
   $("#resultErr").hidden = true; showResults(s);
 };
-$("#printResults").onclick = () => window.print();
-$("#sBack").onclick = () => { $("#studentResult").hidden = true; $("#studentLogin").hidden = false; $("#resultForm").reset(); };
+$("#printResults").onclick = () => {
+  if (!currentStudent) return;
+  const request = db.printRequests.filter((item) => item.roll === currentStudent.roll)
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))[0];
+  if (request?.status === "approved") {
+    printStudentChart();
+    return;
+  }
+  if (request?.status === "pending") {
+    toast("Your print request is waiting for teacher approval");
+    return;
+  }
+  db.printRequests.push({
+    id: uid(),
+    roll: currentStudent.roll,
+    name: currentStudent.name,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+  });
+  save();
+  updatePrintButton();
+  renderNotifications("student", currentStudent);
+  renderNotifications("teacher");
+  toast("Print approval request sent to your teacher");
+};
+$("#sBack").onclick = () => {
+  currentStudent = null;
+  $("#studentResult").hidden = true; $("#studentLogin").hidden = false; $("#resultForm").reset();
+};
+
+function updatePrintButton() {
+  if (!currentStudent) return;
+  const button = $("#printResults");
+  const request = db.printRequests.filter((item) => item.roll === currentStudent.roll)
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""))[0];
+  button.disabled = request?.status === "pending";
+  button.textContent = request?.status === "pending" ? "Approval requested"
+    : request?.status === "approved" ? "Print results"
+      : "Request print approval";
+}
+
+function printStudentChart() {
+  if ($("#studentChart").hidden) {
+    toast("There is no results graph available to print yet");
+    return;
+  }
+  closeNotificationPanels();
+  document.body.classList.add("printing-chart");
+  window.addEventListener("afterprint", () => document.body.classList.remove("printing-chart"), { once: true });
+  window.print();
+}
 
 function showResults(s) {
+  currentStudent = s;
   $("#studentLogin").hidden = true; $("#studentResult").hidden = false;
   $("#sName").textContent = s.name;
   $("#sMeta").textContent = `Roll ${s.roll} · Class ${s.cls}`;
@@ -370,4 +689,6 @@ function showResults(s) {
     <div class="stat"><b>${got} / ${total || "—"}</b><span>Total marks</span></div>
     <div class="stat"><b>${passed}/${taken}</b><span>Exams passed</span></div>
     <div class="stat"><b>${taken && passed === taken ? '<span class="result-pass">Pass</span>' : taken ? '<span class="result-needs-work">Needs work</span>' : "—"}</b><span>Result</span></div>`;
+  updatePrintButton();
+  renderNotifications("student", s);
 }
