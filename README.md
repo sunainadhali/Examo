@@ -30,7 +30,7 @@ Demo access:
 |---|---|---|
 | Omkar Sharma | [omkar-editor](https://github.com/omkar-editor) | [LinkedIn](https://www.linkedin.com/in/omkar-sharma2007) |
 | Sunaina Dhali | [sunainadhali](https://github.com/sunainadhali) | [LinkedIn](https://www.linkedin.com/in/sunaina-dhali-752068391) |
-| Sanjana Dhali| [omkar-editor](https://github.com/SanjanaDhali) | [LinkedIn](https://www.linkedin.com/in/sanjana-dhali) |
+| Sanjana Dhali| [SanjanaDhali](https://github.com/SanjanaDhali) | [LinkedIn](https://www.linkedin.com/in/sanjana-dhali) |
 
 ## Note
 
