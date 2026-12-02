@@ -21,6 +21,8 @@ Demo access:
 ## Project files
 
 - `index.html` — page structure
+- `help.html` — help and sign-in guidance
+- `policies.html` — demo data-use policies
 - `Examo.css` — styling and responsive layouts
 - `Examo.js` — application behavior and demo data
 

@@ -27,6 +27,7 @@
         <label>Staff PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off" required></label>
         <p id="loginErr" class="err" hidden>Incorrect PIN. Try again.</p>
         <button class="btn" type="submit">Sign in</button>
+        <p class="hint auth-links"><a href="help.html">Help</a> · <a href="policies.html">Policies</a></p>
         <p class="hint">Demo PIN: <b>1234</b></p>
       </form>
     </section>
@@ -36,12 +37,14 @@
       <nav class="dashboard-nav no-print" aria-label="Teacher dashboard">
         <button type="button" data-target="#teacher-analysis">Results analysis</button>
         <button type="button" data-target="#teacher-chat">Chat with teachers</button>
-        <button type="button" data-target="#teacher-question-bank">Question banks</button>
+        <button type="button" data-target="#teacher-question-bank">Question banks</button>                                    
         <button type="button" data-target="#teacher-top10">Top 10 students</button>
         <button class="notification-toggle" type="button" data-notification-toggle aria-expanded="false" aria-controls="teacherNotifications">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
           <span>Notifications</span><span class="notification-count" data-notification-count hidden>0</span>
         </button>
+        <a class="dashboard-link" href="help.html">Help</a>
+        <a class="dashboard-link" href="policies.html">Policies</a>
       </nav>
       <aside class="notification-panel" id="teacherNotifications" aria-labelledby="teacherNotificationsTitle" hidden>
         <div class="notification-panel-header">
@@ -147,6 +150,7 @@
         <label>Date of birth<input id="sDob" type="date" required></label>
         <p id="resultErr" class="err" hidden>No student found with those details.</p>
         <button class="btn" type="submit">View results</button>
+        <p class="hint auth-links"><a href="help.html">Help</a> · <a href="policies.html">Policies</a></p>
         <p class="hint">Demo: roll <b>1001</b>, DOB <b>2010-04-12</b></p>
       </form>
     </section>
@@ -161,6 +165,8 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
           <span>Notifications</span><span class="notification-count" data-notification-count hidden>0</span>
         </button>
+        <a class="dashboard-link" href="help.html">Help</a>
+        <a class="dashboard-link" href="policies.html">Policies</a>
       </nav>
       <aside class="notification-panel" id="studentNotifications" aria-labelledby="studentNotificationsTitle" hidden>
         <div class="notification-panel-header">
