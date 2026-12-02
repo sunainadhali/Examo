@@ -23,8 +23,10 @@ Demo access:
 - `index.html` — page structure
 - `help.html` — help and sign-in guidance
 - `policies.html` — demo data-use policies
+- `students.html` — teacher page to view and add student details
 - `Examo.css` — styling and responsive layouts
 - `Examo.js` — application behavior and demo data
+- `students.js` — student details page behavior
 
 ## Team
 

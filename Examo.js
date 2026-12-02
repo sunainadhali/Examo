@@ -4,6 +4,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const fmtDate = (d) => new Date(d + "T00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 const STORE_KEY = "examdesk-v1";
+const DASHBOARD_SESSION_KEY = "examo-dashboard-session";
 const seed = {
   students: [
     { roll: "1001", name: "Aarav Sharma", cls: "10-A", dob: "2010-04-12" },
@@ -65,6 +66,30 @@ try { db = JSON.parse(localStorage.getItem(STORE_KEY)) || structuredClone(seed);
 if (!Array.isArray(db.printRequests)) db.printRequests = [];
 if (!Array.isArray(db.readNotifications)) db.readNotifications = [];
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch {} };
+function saveDashboardSession(session) {
+  try {
+    sessionStorage.setItem(DASHBOARD_SESSION_KEY, JSON.stringify(session));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function clearDashboardSession() {
+  try {
+    sessionStorage.removeItem(DASHBOARD_SESSION_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function loadDashboardSession() {
+  try {
+    const saved = sessionStorage.getItem(DASHBOARD_SESSION_KEY);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
 
 function grade(score, exam) {
   const p = (score / exam.max) * 100;
@@ -101,20 +126,30 @@ function closeNotificationPanels() {
   });
   document.body.classList.remove("notifications-open");
 }
-$("#roleTeacher").onclick = () => setRole("teacher");
-$("#roleStudent").onclick = () => setRole("student");
+$("#roleTeacher").onclick = () => {
+  if ($("#teacherView").hidden) clearDashboardSession();
+  setRole("teacher");
+};
+$("#roleStudent").onclick = () => {
+  if ($("#studentView").hidden) clearDashboardSession();
+  setRole("student");
+};
 
 /* Teacher auth */
 $("#loginForm").onsubmit = (e) => {
   e.preventDefault();
   if ($("#pin").value === "1234") {
     $("#teacherLogin").hidden = true; $("#teacherPanel").hidden = false; $("#loginErr").hidden = true;
+    save();
+    const sessionSaved = saveDashboardSession({ role: "teacher" });
     renderTeacher();
+    if (!sessionSaved) toast("Your dashboard session may not be restored when returning from another page");
   } else $("#loginErr").hidden = false;
 };
 $("#logout").onclick = () => {
   closeNotificationPanels();
   $("#teacherLogin").hidden = false; $("#teacherPanel").hidden = true; $("#pin").value = "";
+  if (!clearDashboardSession()) toast("Could not clear the dashboard session");
 };
 
 /* Teacher tabs */
@@ -483,7 +518,7 @@ function renderTeacherAnalysis() {
 function renderOverview() {
   const published = db.exams.filter((e) => e.published).length;
   $("#overview").innerHTML = `
-    <div class="stat"><b>${db.students.length}</b><span>Students</span></div>
+    <a class="stat stat-link" href="students.html" aria-label="View details for ${db.students.length} students"><b>${db.students.length}</b><span>Students</span></a>
     <div class="stat"><b>${db.exams.length}</b><span>Exams</span></div>
     <div class="stat"><b>${published}</b><span>Results published</span></div>
     <div class="stat"><b>${db.exams.length - published}</b><span>Drafts</span></div>`;
@@ -608,7 +643,10 @@ $("#resultForm").onsubmit = (e) => {
   e.preventDefault();
   const s = db.students.find((x) => x.roll === $("#sRoll").value.trim() && x.dob === $("#sDob").value);
   if (!s) { $("#resultErr").hidden = false; return; }
-  $("#resultErr").hidden = true; showResults(s);
+  $("#resultErr").hidden = true;
+  const sessionSaved = saveDashboardSession({ role: "student", roll: s.roll });
+  showResults(s);
+  if (!sessionSaved) toast("Your dashboard session may not be restored when returning from another page");
 };
 $("#printResults").onclick = () => {
   if (!currentStudent) return;
@@ -637,6 +675,7 @@ $("#printResults").onclick = () => {
 };
 $("#sBack").onclick = () => {
   currentStudent = null;
+  clearDashboardSession();
   $("#studentResult").hidden = true; $("#studentLogin").hidden = false; $("#resultForm").reset();
 };
 
@@ -692,3 +731,23 @@ function showResults(s) {
   updatePrintButton();
   renderNotifications("student", s);
 }
+
+function restoreDashboardSession() {
+  const session = loadDashboardSession();
+  if (session?.role === "teacher") {
+    setRole("teacher");
+    $("#teacherLogin").hidden = true;
+    $("#teacherPanel").hidden = false;
+    save();
+    renderTeacher();
+  } else if (session?.role === "student" && typeof session.roll === "string") {
+    const student = db.students.find((item) => item.roll === session.roll);
+    if (student) {
+      setRole("student");
+      showResults(student);
+    } else {
+      clearDashboardSession();
+    }
+  }
+}
+restoreDashboardSession();
